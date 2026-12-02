@@ -1,0 +1,6 @@
+{
+  // SDK Flutter untuk projek ini. Laluan tanpa ruang diperlukan:
+  // hook native assets (cth. package:objective_c) gagal jika laluan SDK
+  // mengandungi ruang, seperti "D:/Apps Development/flutter".
+  "dart.flutterSdkPath": "D:\\flutter_windows_3.50.1-stable\\flutter"
+}
