@@ -131,6 +131,47 @@ class ComplaintsRepository {
     return created;
   }
 
+  /// `PATCH /api/v1/complaints/{uuid}` — hantar hanya medan yang berubah.
+  /// Disahkan: 200 `{"data": {...butiran}}`; 422 per medan (tajuk wajib,
+  /// maks 255; lokasi maks 255; `null` mengosongkan lokasi); 403 jika status
+  /// bukan lagi `new`.
+  Future<ComplaintDetail> update(
+    String uuid, {
+    String? title,
+    bool updateLocation = false,
+    String? location,
+  }) async {
+    final trimmedLocation = location?.trim();
+    final Map<String, dynamic> json;
+    try {
+      json = await _api.patchJson(
+        ApiPaths.complaint(uuid),
+        body: {
+          if (title != null) 'title': title.trim(),
+          if (updateLocation)
+            'location': (trimmedLocation == null || trimmedLocation.isEmpty)
+                ? null
+                : trimmedLocation,
+        },
+      );
+    } on ServerException catch (e) {
+      throw switch (e.statusCode) {
+        403 => const ServerException(403, AppStrings.complaintLocked),
+        404 => const ServerException(404, AppStrings.complaintNotFound),
+        _ => e,
+      };
+    }
+    final updated = _parse(() {
+      final data = json['data'];
+      if (data is! Map<String, dynamic>) {
+        throw const FormatException('data tiada');
+      }
+      return ComplaintDetail.fromJson(data);
+    });
+    notifyChanged();
+    return updated;
+  }
+
   /// `POST /api/v1/complaints/{uuid}/images` — disahkan:
   /// `multipart/form-data`, medan `images[]` (JPG/PNG/WebP, maks 2 MB setiap
   /// satu, maks 3 setiap permintaan). 201 `{"data": [semua gambar aduan]}`.

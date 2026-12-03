@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/date_format.dart';
 import '../../core/widgets/state_views.dart';
 import 'data/complaint_models.dart';
+import 'edit_complaint_screen.dart';
 import 'widgets/complaint_widgets.dart';
 
 /// Butiran Aduan: `GET /api/v1/complaints/{complaint_uuid}`.
@@ -46,6 +47,33 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
     }
   }
 
+  /// Buka borang kemaskini (status `new` sahaja). Selepas berjaya atau
+  /// 403 (status berubah), Butiran dimuat semula; Papan Pemuka dan
+  /// Aduan Saya dimuat semula melalui `ComplaintsRepository.revision`.
+  Future<void> _edit(ComplaintDetail detail) async {
+    final outcome = await Navigator.of(context).push<ComplaintEditOutcome>(
+      MaterialPageRoute(builder: (_) => EditComplaintScreen(complaint: detail)),
+    );
+    if (outcome == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    await _load();
+    if (outcome == ComplaintEditOutcome.locked) {
+      // Senarai juga mungkin memaparkan status lama.
+      if (mounted) AppScope.complaintsOf(context).notifyChanged();
+    }
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            outcome == ComplaintEditOutcome.saved
+                ? AppStrings.complaintUpdated
+                : AppStrings.complaintLocked,
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final detail = _detail;
@@ -60,7 +88,12 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
     } else {
       body = RefreshIndicator(
         onRefresh: _load,
-        child: _DetailContent(detail: detail),
+        child: _DetailContent(
+          detail: detail,
+          onEdit: detail.status == ComplaintStatus.newStatus
+              ? () => _edit(detail)
+              : null,
+        ),
       );
     }
 
@@ -72,9 +105,12 @@ class _ComplaintDetailScreenState extends State<ComplaintDetailScreen> {
 }
 
 class _DetailContent extends StatelessWidget {
-  const _DetailContent({required this.detail});
+  const _DetailContent({required this.detail, this.onEdit});
 
   final ComplaintDetail detail;
+
+  /// Tidak null hanya apabila status `new`.
+  final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
@@ -90,6 +126,19 @@ class _DetailContent extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(detail.title, style: textTheme.titleLarge),
+        if (onEdit != null) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: onEdit,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.teal,
+              side: const BorderSide(color: AppColors.teal),
+              minimumSize: const Size.fromHeight(44),
+            ),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text(AppStrings.editComplaint),
+          ),
+        ],
         const SizedBox(height: 16),
         _Section(
           child: Column(

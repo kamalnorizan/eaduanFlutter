@@ -60,6 +60,14 @@ class ApiClient {
     return _decodeObject(response);
   }
 
+  Future<Map<String, dynamic>> patchJson(
+    String path, {
+    required Map<String, dynamic> body,
+  }) async {
+    final response = await _send('PATCH', path, body: body);
+    return _decodeObject(response);
+  }
+
   /// Untuk endpoint yang memulangkan 204 tanpa kandungan (cth. logout).
   /// Badan respons kejayaan tidak dibaca sebagai JSON.
   Future<void> postNoContent(

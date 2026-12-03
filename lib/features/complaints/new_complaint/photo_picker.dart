@@ -10,10 +10,10 @@ class PickedPhoto {
   final String name;
 }
 
-/// Sumber gambar. Diabstrakkan supaya borang boleh diuji tanpa plugin.
+/// Pilih gambar dari galeri. Diabstrakkan supaya borang boleh diuji tanpa
+/// plugin. (Ambil Gambar menggunakan kamera geo tag — lihat geo_camera.dart.)
 abstract interface class PhotoPicker {
   Future<List<PickedPhoto>> pickFromGallery({required int limit});
-  Future<PickedPhoto?> pickFromCamera();
 }
 
 /// Menggunakan `image_picker`. Gambar dikecilkan (maks 1600 px, kualiti 80)
@@ -45,17 +45,6 @@ class DevicePhotoPicker implements PhotoPicker {
             imageQuality: _quality,
           );
     return [for (final f in files) await _read(f)];
-  }
-
-  @override
-  Future<PickedPhoto?> pickFromCamera() async {
-    final file = await _picker.pickImage(
-      source: ImageSource.camera,
-      maxWidth: _maxDimension,
-      maxHeight: _maxDimension,
-      imageQuality: _quality,
-    );
-    return file == null ? null : _read(file);
   }
 
   static Future<PickedPhoto> _read(XFile file) async =>

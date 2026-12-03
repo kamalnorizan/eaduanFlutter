@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:eaduan/core/constants/app_strings.dart';
 import 'package:eaduan/features/complaints/data/complaints_repository.dart';
+import 'package:eaduan/features/complaints/new_complaint/geo_camera.dart';
 import 'package:eaduan/features/complaints/new_complaint/new_complaint_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,10 +17,11 @@ import 'helpers/test_harness.dart';
 const _lampuJalan = '01a23492-35ef-7516-a9c6-583c11f5e3dd';
 
 class _Setup {
-  _Setup(this.harness, this.backend, this.picker);
+  _Setup(this.harness, this.backend, this.picker, this.camera);
   final TestHarness harness;
   final FakeBackend backend;
   final FakePhotoPicker picker;
+  final FakeGeoCamera camera;
 
   List<http.Request> get creates => harness.requests
       .where((r) => r.method == 'POST' && r.url.path == '/api/v1/complaints')
@@ -39,16 +41,25 @@ Future<_Setup> _open(
 
   final backend = FakeBackend.sample();
   final picker = FakePhotoPicker();
+  final camera = FakeGeoCamera();
   final harness = TestHarness(
     initialToken: Fixtures.token,
     picker: picker,
+    geoCamera: camera,
     handler: (r) =>
         intercept != null ? intercept(r, backend) : backend.handle(r),
   );
   await harness.pumpApp(tester);
   await tester.tap(find.text(AppStrings.submitNewComplaint));
   await tester.pumpAndSettle();
-  return _Setup(harness, backend, picker);
+  return _Setup(harness, backend, picker, camera);
+}
+
+Future<void> _takeGeoPhoto(WidgetTester tester) async {
+  await ensureVisibleAndTap(tester, find.text(AppStrings.addImage));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(AppStrings.takePhoto));
+  await tester.pumpAndSettle();
 }
 
 Future<void> _chooseCategory(WidgetTester tester, String name) async {
@@ -184,15 +195,107 @@ void main() {
       expect(find.byType(Image), findsNWidgets(3));
       expect(find.text(AppStrings.addImage), findsNothing);
     });
+  });
 
-    testWidgets('kamera', (tester) async {
+  group('Ambil Gambar (geo tag)', () {
+    testWidgets('berjaya: masuk ke pratonton, boleh dibuang', (tester) async {
       final s = await _open(tester);
-      s.picker.camera = photo('kamera.jpg');
-      await ensureVisibleAndTap(tester, find.text(AppStrings.addImage));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(AppStrings.takePhoto));
-      await tester.pumpAndSettle();
+      s.camera.result = GeoCaptureSuccess(photo('geo_1.jpg'));
+      await _takeGeoPhoto(tester);
+
+      expect(s.camera.captures, 1);
       expect(find.byType(Image), findsOneWidget);
+      await tester.tap(find.byTooltip(AppStrings.removeImage));
+      await tester.pumpAndSettle();
+      expect(find.byType(Image), findsNothing);
+    });
+
+    testWidgets('had keseluruhan 3: galeri + kamera', (tester) async {
+      final s = await _open(tester);
+      s.picker.gallery = [photo('a.png'), photo('b.png')];
+      await _addFromGallery(tester);
+      s.camera.result = GeoCaptureSuccess(photo('geo_1.jpg'));
+      await _takeGeoPhoto(tester);
+
+      expect(find.byType(Image), findsNWidgets(3));
+      expect(find.text(AppStrings.addImage), findsNothing);
+    });
+
+    testWidgets('dibatalkan: tiada gambar, mesej dipaparkan', (tester) async {
+      final s = await _open(tester);
+      s.camera.result = const GeoCaptureCancelled();
+      await _takeGeoPhoto(tester);
+
+      expect(find.text(AppStrings.captureCancelled), findsOneWidget);
+      expect(find.byType(Image), findsNothing);
+    });
+
+    testWidgets('GPS dimatikan: dialog membuka Tetapan Lokasi', (tester) async {
+      final s = await _open(tester);
+      s.camera.result = const GeoCaptureGpsDisabled();
+      await _takeGeoPhoto(tester);
+
+      expect(find.text(AppStrings.gpsDisabledTitle), findsOneWidget);
+      await tester.tap(find.text(AppStrings.openLocationSettings));
+      await tester.pumpAndSettle();
+      expect(s.camera.locationSettingsOpened, 1);
+      expect(find.byType(Image), findsNothing);
+    });
+
+    testWidgets('lokasi ditolak kekal: dialog membuka Tetapan aplikasi; '
+        'Batal tidak membuka', (tester) async {
+      final s = await _open(tester);
+      s.camera.result = const GeoCaptureLocationDenied(permanently: true);
+      await _takeGeoPhoto(tester);
+      expect(find.text(AppStrings.locationPermissionTitle), findsOneWidget);
+      await tester.tap(find.text(AppStrings.cancel));
+      await tester.pumpAndSettle();
+      expect(s.camera.appSettingsOpened, 0);
+
+      await _takeGeoPhoto(tester);
+      await tester.tap(find.text(AppStrings.openAppSettings));
+      await tester.pumpAndSettle();
+      expect(s.camera.appSettingsOpened, 1);
+    });
+
+    testWidgets('kamera ditolak kekal: dialog Tetapan', (tester) async {
+      final s = await _open(tester);
+      s.camera.result = const GeoCaptureCameraDenied(permanently: true);
+      await _takeGeoPhoto(tester);
+      expect(find.text(AppStrings.cameraPermissionTitle), findsOneWidget);
+      await tester.tap(find.text(AppStrings.openAppSettings));
+      await tester.pumpAndSettle();
+      expect(s.camera.appSettingsOpened, 1);
+    });
+
+    testWidgets('kebenaran ditolak (sekali) & gagal: mesej sahaja', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      s.camera.result = const GeoCaptureLocationDenied(permanently: false);
+      await _takeGeoPhoto(tester);
+      expect(find.text(AppStrings.locationPermissionDenied), findsOneWidget);
+
+      s.camera.result = const GeoCaptureCameraDenied(permanently: false);
+      await _takeGeoPhoto(tester);
+      expect(find.text(AppStrings.cameraPermissionDenied), findsOneWidget);
+
+      s.camera.result = const GeoCaptureFailed();
+      await _takeGeoPhoto(tester);
+      expect(find.text(AppStrings.captureFailed), findsOneWidget);
+      expect(find.byType(Image), findsNothing);
+    });
+
+    testWidgets('gambar geo dimuat naik selepas aduan dicipta', (tester) async {
+      final s = await _open(tester);
+      await _fill(tester);
+      s.camera.result = GeoCaptureSuccess(photo('geo_123.jpg'));
+      await _takeGeoPhoto(tester);
+      await ensureVisibleAndTap(tester, _submit);
+      await tester.pumpAndSettle();
+
+      expect(s.backend.uploadedFiles['baru-1'], ['geo_123.jpg']);
+      expect(find.text(AppStrings.complaintDetail), findsOneWidget);
     });
   });
 

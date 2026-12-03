@@ -70,5 +70,9 @@
 	<string>e-Aduan memerlukan akses galeri untuk melampirkan gambar pada aduan anda.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>e-Aduan memerlukan akses kamera untuk mengambil gambar bagi aduan anda.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>e-Aduan memerlukan lokasi anda untuk menanda koordinat dan alamat pada gambar aduan.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>e-Aduan menyimpan salinan gambar bergeo tag ke galeri anda.</string>
 </dict>
 </plist>

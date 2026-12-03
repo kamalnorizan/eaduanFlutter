@@ -38,6 +38,7 @@ sudah bermula dengan `/api/v1`.
 | Gambar | URL bertandatangan, tanpa token, sah 30 minit (403 selepas itu) |
 | 404 | mesej Inggeris teknikal; aplikasi memaparkan mesej sendiri |
 | `POST /complaints` | JSON `category_uuid,title,description,location?` → 201 `{data:{...butiran}}` (UUID di `data.uuid`); 422 mesej Melayu; title/location maks 255 |
+| `PATCH /complaints/{uuid}` | JSON medan yang berubah sahaja (`title`, `location`) → 200 `{data:{...butiran}}`; 422 per medan (tajuk wajib/maks 255, lokasi maks 255); `location: null` mengosongkan lokasi; 403 jika status bukan `new` |
 | `POST /complaints/{uuid}/images` | `multipart/form-data`, medan **`images[]`** (bukan `image`/`images`); JPG/PNG/WebP; maks 2 MB setiap gambar, 3 setiap permintaan → 201 `{data:[semua gambar]}`; 403 jika status bukan `new`; ~8 MB → 413 |
 
 Nota: `status_label` API untuk `in_progress` ialah "Dalam Proses"; aplikasi
@@ -66,3 +67,35 @@ lib/
   features/profile/         ProfileScreen (maklumat akaun, Log Keluar)
   features/splash/          SplashScreen (semakan sesi)
 ```
+
+## Ambil Gambar dengan geo tag (`geo_tag_camera`)
+
+- Sebelum kamera dibuka, aplikasi menyemak GPS, kebenaran lokasi dan kamera
+  (`DeviceGeoCamera`) dan memaparkan mesej/dialog Bahasa Melayu dengan pautan
+  ke Tetapan. Pakej sendiri tidak menyemak GPS.
+- Output pakej ialah PNG resolusi tinggi; ia ditukar ke JPEG (maks 1600 px,
+  ≤ 2 MB) dengan `flutter_image_compress` sebelum dilampirkan.
+- Butang "Save Image" pakej juga menyimpan salinan ke galeri telefon
+  (album "GPS Camera"). Label kamera/pratonton pakej dalam Bahasa Inggeris.
+- Android: `android/build.gradle.kts` menaikkan `compileSdk` plugin lama
+  (cth. `gallery_saver_plus`, compileSdk 31) ke 36 supaya build berjaya.
+
+### iOS: wajib sebelum build pertama
+
+`permission_handler` mematikan kebenaran secara lalai pada iOS. Selepas
+`Podfile` dijana (`flutter build ios` / `pod install` pada macOS), tambah dalam
+`post_install`:
+
+```ruby
+target.build_configurations.each do |config|
+  config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= [
+    '$(inherited)',
+    'PERMISSION_CAMERA=1',
+    'PERMISSION_LOCATION=1',
+    'PERMISSION_PHOTOS_ADD_ONLY=1',
+  ]
+end
+```
+
+Tanpa ini, permintaan kebenaran kamera sentiasa ditolak dan kamera geo tag
+tidak akan dibuka.

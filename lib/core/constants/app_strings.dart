@@ -92,6 +92,28 @@ abstract final class AppStrings {
   static const String removeImage = 'Buang gambar';
   static const String takePhoto = 'Ambil Gambar';
   static const String chooseFromGallery = 'Pilih dari Galeri';
+  // Ambil Gambar (geo tag)
+  static const String captureCancelled = 'Tangkapan gambar dibatalkan.';
+  static const String captureFailed =
+      'Gambar tidak dapat diambil. Sila cuba lagi.';
+  static const String gpsDisabledTitle = 'GPS dimatikan';
+  static const String gpsDisabledMessage =
+      'Hidupkan perkhidmatan lokasi (GPS) untuk menanda lokasi pada gambar, '
+      'kemudian cuba Ambil Gambar sekali lagi.';
+  static const String openLocationSettings = 'Buka Tetapan Lokasi';
+  static const String openAppSettings = 'Buka Tetapan';
+  static const String locationPermissionTitle = 'Kebenaran lokasi diperlukan';
+  static const String locationPermissionDenied =
+      'Kebenaran lokasi ditolak. Lokasi diperlukan untuk geo tag gambar.';
+  static const String locationPermissionPermanent =
+      'Kebenaran lokasi telah ditolak secara kekal. Benarkan lokasi untuk '
+      'e-Aduan dalam Tetapan peranti.';
+  static const String cameraPermissionTitle = 'Kebenaran kamera diperlukan';
+  static const String cameraPermissionDenied =
+      'Kebenaran kamera ditolak. Kamera diperlukan untuk mengambil gambar.';
+  static const String cameraPermissionPermanent =
+      'Kebenaran kamera telah ditolak secara kekal. Benarkan kamera untuk '
+      'e-Aduan dalam Tetapan peranti.';
   static const String pickerFailed =
       'Tidak dapat membuka kamera atau galeri. Semak kebenaran aplikasi.';
   static const String imageLimitReached = 'Maksimum 3 gambar sahaja.';
@@ -215,6 +237,17 @@ abstract final class AppStrings {
   static const String errorUnexpectedResponse =
       'Respons pelayan tidak dijangka. Sila cuba lagi.';
   static const String errorNotFound = 'Rekod tidak dijumpai.';
+  static const String complaintLocked =
+      'Aduan ini tidak lagi boleh dikemas kini kerana statusnya telah '
+      'berubah. Butiran terkini telah dimuat semula.';
+
+  // Kemaskini aduan
+  static const String editComplaint = 'Kemaskini Aduan';
+  static const String editComplaintSubtitle =
+      'Anda boleh mengubah tajuk dan lokasi selagi aduan berstatus Baharu.';
+  static const String saveChanges = 'Simpan Perubahan';
+  static const String noChanges = 'Tiada perubahan untuk disimpan.';
+  static const String complaintUpdated = 'Aduan berjaya dikemas kini.';
   static const String complaintNotFound =
       'Aduan tidak dijumpai atau bukan milik anda.';
 }

@@ -7,6 +7,7 @@ import 'package:eaduan/core/storage/token_storage.dart';
 import 'package:eaduan/features/auth/data/auth_repository.dart';
 import 'package:eaduan/features/auth/session_controller.dart';
 import 'package:eaduan/features/complaints/data/complaints_repository.dart';
+import 'package:eaduan/features/complaints/new_complaint/geo_camera.dart';
 import 'package:eaduan/features/complaints/new_complaint/photo_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -177,6 +178,9 @@ class FakeBackend {
       return _upload(images.group(1)!, r);
     }
     final match = RegExp(r'^/api/v1/complaints/([^/]+)$').firstMatch(path);
+    if (match != null && r.method == 'PATCH') {
+      return _patch(match.group(1)!, r);
+    }
     if (match != null) {
       final uuid = match.group(1)!;
       final detail = details[uuid];
@@ -193,6 +197,64 @@ class FakeBackend {
       });
     }
     throw StateError('Laluan tidak dijangka: ${r.url}');
+  }
+
+  /// Tukar status aduan (cth. pentadbir mengambil tindakan).
+  void setStatus(String uuid, String status) {
+    final summary = complaints.firstWhere((c) => c['uuid'] == uuid);
+    summary['status'] = status;
+    details[uuid]?['status'] = status;
+  }
+
+  /// Meniru `PATCH /complaints/{uuid}` sebenar (mesej disalin daripada
+  /// respons pelayan): 403 jika bukan `new`; 422 tajuk wajib/maks 255,
+  /// lokasi maks 255; `location: null` mengosongkan lokasi.
+  http.Response _patch(String uuid, http.Request r) {
+    final summary = complaints.where((c) => c['uuid'] == uuid).firstOrNull;
+    if (summary == null) {
+      return jsonResponse({'message': 'No query results'}, 404);
+    }
+    if (summary['status'] != 'new') {
+      return jsonResponse({
+        'message':
+            'Aduan yang sedang diproses atau telah selesai tidak boleh dikemaskini.',
+      }, 403);
+    }
+    final body = jsonDecode(r.body) as Map<String, dynamic>;
+    final errors = <String, List<String>>{};
+    if (body.containsKey('title')) {
+      final title = body['title'] as String?;
+      if (title == null || title.isEmpty) {
+        errors['title'] = ['Sila masukkan tajuk aduan.'];
+      } else if (title.length > 255) {
+        errors['title'] = ['Tajuk aduan tidak boleh melebihi 255 aksara.'];
+      }
+    }
+    if (((body['location'] as String?) ?? '').length > 255) {
+      errors['location'] = ['Lokasi tidak boleh melebihi 255 aksara.'];
+    }
+    if (errors.isNotEmpty) {
+      return jsonResponse({
+        'message': errors.values.first.first,
+        'errors': errors,
+      }, 422);
+    }
+    if (body.containsKey('title')) summary['title'] = body['title'];
+    if (body.containsKey('location')) {
+      final location = body['location'] as String?;
+      summary['location'] = (location == null || location.isEmpty)
+          ? null
+          : location;
+    }
+    final detail = details[uuid] ??= {
+      ...summary,
+      'images': <Object>[],
+      'responses': <Object>[],
+    };
+    detail
+      ..['title'] = summary['title']
+      ..['location'] = summary['location'];
+    return jsonResponse({'data': detail});
   }
 
   /// Meniru validasi sebenar `POST /complaints` (mesej disalin daripada
@@ -371,10 +433,9 @@ final Uint8List tinyPng = base64Decode(
 PickedPhoto photo(String name, [Uint8List? bytes]) =>
     PickedPhoto(bytes: bytes ?? tinyPng, name: name);
 
-/// Pemilih gambar palsu: memulangkan [gallery] / [camera] yang ditetapkan.
+/// Pemilih galeri palsu: memulangkan [gallery] yang ditetapkan.
 class FakePhotoPicker implements PhotoPicker {
   List<PickedPhoto> gallery = [];
-  PickedPhoto? camera;
   final List<int> galleryLimits = [];
 
   @override
@@ -382,16 +443,38 @@ class FakePhotoPicker implements PhotoPicker {
     galleryLimits.add(limit);
     return gallery;
   }
+}
+
+/// Kamera geo tag palsu: memulangkan [result] yang ditetapkan.
+class FakeGeoCamera implements GeoCamera {
+  GeoCaptureResult result = const GeoCaptureCancelled();
+  int captures = 0;
+  int locationSettingsOpened = 0;
+  int appSettingsOpened = 0;
 
   @override
-  Future<PickedPhoto?> pickFromCamera() async => camera;
+  Future<GeoCaptureResult> capture(BuildContext context) async {
+    captures++;
+    return result;
+  }
+
+  @override
+  Future<void> openLocationSettings() async => locationSettingsOpened++;
+
+  @override
+  Future<void> openAppSettings() async => appSettingsOpened++;
 }
 
 /// Menyambungkan EaduanApp kepada pelayan palsu.
 class TestHarness {
-  TestHarness({String? initialToken, Handler? handler, PhotoPicker? picker})
-    : storage = InMemoryTokenStorage(initialToken),
-      photoPicker = picker ?? FakePhotoPicker() {
+  TestHarness({
+    String? initialToken,
+    Handler? handler,
+    PhotoPicker? picker,
+    GeoCamera? geoCamera,
+  }) : storage = InMemoryTokenStorage(initialToken),
+       photoPicker = picker ?? FakePhotoPicker(),
+       geoCamera = geoCamera ?? FakeGeoCamera() {
     this.handler = handler ?? _unexpected;
     api = ApiClient(
       tokenProvider: storage.read,
@@ -408,6 +491,7 @@ class TestHarness {
 
   final InMemoryTokenStorage storage;
   final PhotoPicker photoPicker;
+  final GeoCamera geoCamera;
   final List<http.Request> requests = [];
   late Handler handler;
   late final ApiClient api;
@@ -428,6 +512,7 @@ class TestHarness {
         session: session,
         complaints: complaints,
         photoPicker: photoPicker,
+        geoCamera: geoCamera,
       ),
     );
     await session.restore();

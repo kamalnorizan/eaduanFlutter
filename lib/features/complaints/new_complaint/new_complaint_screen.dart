@@ -12,7 +12,9 @@ import '../../auth/widgets/server_form_mixin.dart';
 import '../complaint_detail_screen.dart';
 import '../data/complaint_models.dart';
 import '../widgets/complaint_widgets.dart';
+import 'geo_camera.dart';
 import 'new_complaint_controller.dart';
+import 'photo_picker.dart';
 
 /// Hantar Aduan Baharu: `POST /api/v1/complaints`, kemudian gambar melalui
 /// `POST /api/v1/complaints/{uuid}/images` (medan `images[]`).
@@ -100,16 +102,87 @@ class _NewComplaintScreenState extends State<NewComplaintScreen>
       ),
     );
     if (fromCamera == null || !mounted) return;
+    if (fromCamera) return _captureGeoPhoto();
     try {
-      final photos = fromCamera
-          ? [?await picker.pickFromCamera()]
-          : await picker.pickFromGallery(limit: _controller.remainingSlots);
+      final photos = await picker.pickFromGallery(
+        limit: _controller.remainingSlots,
+      );
       if (!mounted) return;
-      final rejected = _controller.addPhotos(photos);
-      if (rejected.isNotEmpty) showMessage(rejected.join('\n'));
+      _addToAttachments(photos);
     } on Exception {
       if (mounted) showMessage(AppStrings.pickerFailed);
     }
+  }
+
+  void _addToAttachments(List<PickedPhoto> photos) {
+    final rejected = _controller.addPhotos(photos);
+    if (rejected.isNotEmpty) showMessage(rejected.join('\n'));
+  }
+
+  /// Ambil Gambar dengan geo tag (geo_tag_camera).
+  Future<void> _captureGeoPhoto() async {
+    final camera = AppScope.geoCameraOf(context);
+    final result = await camera.capture(context);
+    if (!mounted) return;
+    switch (result) {
+      case GeoCaptureSuccess(:final photo):
+        _addToAttachments([photo]);
+      case GeoCaptureCancelled():
+        showMessage(AppStrings.captureCancelled);
+      case GeoCaptureGpsDisabled():
+        await _offerSettings(
+          title: AppStrings.gpsDisabledTitle,
+          message: AppStrings.gpsDisabledMessage,
+          action: AppStrings.openLocationSettings,
+          open: camera.openLocationSettings,
+        );
+      case GeoCaptureLocationDenied(permanently: true):
+        await _offerSettings(
+          title: AppStrings.locationPermissionTitle,
+          message: AppStrings.locationPermissionPermanent,
+          action: AppStrings.openAppSettings,
+          open: camera.openAppSettings,
+        );
+      case GeoCaptureLocationDenied():
+        showMessage(AppStrings.locationPermissionDenied);
+      case GeoCaptureCameraDenied(permanently: true):
+        await _offerSettings(
+          title: AppStrings.cameraPermissionTitle,
+          message: AppStrings.cameraPermissionPermanent,
+          action: AppStrings.openAppSettings,
+          open: camera.openAppSettings,
+        );
+      case GeoCaptureCameraDenied():
+        showMessage(AppStrings.cameraPermissionDenied);
+      case GeoCaptureFailed():
+        showMessage(AppStrings.captureFailed);
+    }
+  }
+
+  Future<void> _offerSettings({
+    required String title,
+    required String message,
+    required String action,
+    required Future<void> Function() open,
+  }) async {
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text(AppStrings.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    if (go == true) await open();
   }
 
   void _submit() => submitForm(() async {
