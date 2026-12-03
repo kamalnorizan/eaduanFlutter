@@ -1,0 +1,9 @@
+# Salin fail ini kepada android/key.properties dan isi kata laluan.
+# android/key.properties dan *.jks dikecualikan daripada git (android/.gitignore).
+#
+# storeFile adalah relatif kepada android/app/.
+# Keystore PKCS12 (keytool -storetype PKCS12): keyPassword = storePassword.
+storeFile=eaduan-spr-release.jks
+keyAlias=eaduan-spr
+storePassword=GANTI_DENGAN_KATA_LALUAN_KEYSTORE
+keyPassword=GANTI_DENGAN_KATA_LALUAN_KEYSTORE

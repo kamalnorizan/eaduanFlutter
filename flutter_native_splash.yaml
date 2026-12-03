@@ -1,0 +1,21 @@
+# Splash screen natif e-Aduan SPR (Android sahaja).
+# Sumber dijana daripada assets/SPRAduan.png oleh tool/generate_brand_assets.dart.
+#   dart run flutter_native_splash:create
+#
+# Selepas splash natif, skrin semakan sesi Flutter (SplashScreen) memaparkan
+# logo yang sama pada saiz yang sama sehingga AuthGate membuka Papan Pemuka
+# atau Log Masuk.
+flutter_native_splash:
+  android: true
+  ios: false
+  web: false
+
+  # Android 7 hingga 11 (minSdk projek = 24): logo 768 px = 192 dp di tengah.
+  color: "#0B2545"
+  image: assets/splash/splash_logo.png
+  android_gravity: center
+
+  # Android 12+ (SplashScreen API): ikon 288 dp, kandungan dalam bulatan 2/3.
+  android_12:
+    color: "#0B2545"
+    image: assets/splash/splash_logo_android12.png

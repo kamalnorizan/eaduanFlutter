@@ -45,7 +45,7 @@ class _EaduanAppState extends State<EaduanApp> {
       photoPicker: _photoPicker,
       geoCamera: _geoCamera,
       child: MaterialApp(
-        title: AppStrings.appName,
+        title: AppStrings.launcherName,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         themeMode: ThemeMode.light,

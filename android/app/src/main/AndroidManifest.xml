@@ -8,7 +8,7 @@
     <!-- Dibawa masuk oleh plugin kamera; aplikasi tidak merakam audio. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
     <application
-        android:label="e-Aduan"
+        android:label="e-Aduan SPR"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:name="${applicationName}"

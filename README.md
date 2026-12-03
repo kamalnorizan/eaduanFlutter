@@ -105,3 +105,49 @@ end
 
 Tanpa ini, permintaan kebenaran kamera sentiasa ditolak dan kamera geo tag
 tidak akan dibuka.
+
+## Binaan release Android (e-Aduan SPR)
+
+| Perkara | Nilai |
+|---|---|
+| applicationId | `my.kncircle.eaduan.spr` (namespace/pakej Kotlin kekal `com.example.eaduan`) |
+| Nama skrin utama | `e-Aduan SPR` (`android:label`, `AppStrings.launcherName`) |
+| Versi | `pubspec.yaml` → `version: 1.0.0+1` (naikkan `+N` setiap keluaran) |
+| SDK | compileSdk 36, targetSdk 36, minSdk 24 |
+| Keystore | `android/app/eaduan-spr-release.jks`, alias `eaduan-spr` (tidak dalam git) |
+| URL API | lalai `https://aduan.akaun2u.my` (`AppConfig.defaultBaseUrl`) |
+
+### Tandatangan
+
+1. Salin `android/key.properties.example` kepada `android/key.properties`.
+2. Isi `storePassword` dan `keyPassword` (PKCS12: kedua-duanya sama).
+3. Build release akan gagal dengan mesej jelas jika fail ini tiada atau belum
+   diisi — ia tidak akan jatuh balik ke kunci debug.
+
+Simpan salinan `.jks` dan kata laluannya di tempat selamat: kemas kini aplikasi
+mesti ditandatangani dengan kunci yang sama.
+
+### Ikon dan splash
+
+Sumber: `assets/SPRAduan.png` (tidak diubah). Jana semula jika logo berubah:
+
+```sh
+dart run tool/generate_brand_assets.dart
+dart run flutter_launcher_icons
+dart run flutter_native_splash:create
+```
+
+### Arahan build
+
+```sh
+flutter clean
+flutter pub get
+flutter build apk --release --dart-define=BASE_URL=https://aduan.akaun2u.my
+```
+
+`--dart-define` adalah pilihan (nilai lalai sudah sama) tetapi menjadikan URL
+pengeluaran jelas. Output: `build/app/outputs/flutter-apk/app-release.apk`.
+
+> ID aplikasi berubah daripada `com.example.eaduan`. APK lama dan baharu akan
+> dipasang **berasingan**; sesi log masuk tidak dipindahkan. Nyahpasang aplikasi
+> lama secara manual.

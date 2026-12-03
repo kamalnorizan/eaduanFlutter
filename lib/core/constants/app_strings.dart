@@ -1,6 +1,10 @@
 /// Teks UI dalam Bahasa Melayu.
 abstract final class AppStrings {
   static const String appName = 'e-Aduan';
+
+  /// Nama pada skrin utama / senarai aplikasi terkini. Mesti sama dengan
+  /// `android:label` dalam AndroidManifest.xml.
+  static const String launcherName = 'e-Aduan SPR';
   static const String tagline = 'Saluran rasmi aduan awam';
 
   // Umum

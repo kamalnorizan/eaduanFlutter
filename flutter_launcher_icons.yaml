@@ -1,0 +1,16 @@
+# Ikon aplikasi e-Aduan SPR (Android sahaja).
+# Sumber dijana daripada assets/SPRAduan.png oleh tool/generate_brand_assets.dart.
+#   dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: "ic_launcher"
+  ios: false
+  min_sdk_android: 24
+
+  # Ikon biasa / legacy (Android 7.x): logo pada navy, muat dalam topeng bulat.
+  image_path: "assets/icon/app_icon.png"
+
+  # Adaptive icon (Android 8+): latar navy + foreground lutsinar. Padding sudah
+  # disediakan dalam imej (kandungan dalam zon selamat 66/108 dp), jadi inset 0.
+  adaptive_icon_background: "#0B2545"
+  adaptive_icon_foreground: "assets/icon/app_icon_foreground.png"
+  adaptive_icon_foreground_inset: 0

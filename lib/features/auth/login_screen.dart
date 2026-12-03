@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_scope.dart';
+import '../../core/constants/app_assets.dart';
 import '../../core/constants/app_strings.dart';
 import '../../core/routes/app_routes.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/utils/validators.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/submit_button.dart';
@@ -119,21 +119,15 @@ class _LoginHeader extends StatelessWidget {
 
     return Column(
       children: [
-        const SizedBox(height: 24),
-        Container(
-          width: 72,
-          height: 72,
-          decoration: BoxDecoration(
-            color: AppColors.teal,
-            borderRadius: BorderRadius.circular(AppTheme.radiusLg + 4),
-          ),
-          child: const Icon(
-            Icons.verified_user_outlined,
-            color: AppColors.white,
-            size: 36,
-          ),
+        const SizedBox(height: 4),
+        // Logo SPR lutsinar (imej mempunyai ruang kosong di sekeliling).
+        const Image(
+          image: AssetImage(AppAssets.sprLogo),
+          width: 104,
+          height: 104,
+          semanticLabel: AppStrings.launcherName,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 4),
         Text(
           AppStrings.appName,
           textAlign: TextAlign.center,
