@@ -40,6 +40,11 @@ class _NewComplaintScreenState extends State<NewComplaintScreen>
   final _locationController = TextEditingController();
   String? _categoryUuid;
 
+  /// Nilai terakhir yang diisi secara automatik daripada geo tag. Medan
+  /// Lokasi hanya ditulis ganti jika kosong atau masih nilai ini (bukan
+  /// teks yang ditaip pengguna).
+  String? _autoLocation;
+
   List<ComplaintCategory>? _categories;
   ApiException? _categoriesError;
 
@@ -114,9 +119,51 @@ class _NewComplaintScreenState extends State<NewComplaintScreen>
     }
   }
 
-  void _addToAttachments(List<PickedPhoto> photos) {
+  /// Pulangkan `true` jika sekurang-kurangnya satu gambar dilampirkan.
+  bool _addToAttachments(List<PickedPhoto> photos) {
+    final before = _controller.images.length;
     final rejected = _controller.addPhotos(photos);
     if (rejected.isNotEmpty) showMessage(rejected.join('\n'));
+    return _controller.images.length > before;
+  }
+
+  /// Isi medan Lokasi daripada geo tag gambar: alamat jika ada, jika tidak
+  /// latitud dan longitud. Jika lokasi gagal diperoleh, gambar kekal
+  /// dilampirkan dan pengguna mengisi Lokasi secara manual.
+  void _applyGeoTag(GeoTag? tag) {
+    if (tag == null) {
+      showMessage(AppStrings.geoLocationUnavailable);
+      return;
+    }
+    final text = tag.locationText;
+    final current = _locationController.text.trim();
+    if (current.isEmpty || current == _autoLocation) {
+      _setLocation(text);
+      showMessage(
+        tag.hasAddress
+            ? AppStrings.locationFilledAddress
+            : AppStrings.locationFilledCoordinates,
+      );
+    } else if (current != text) {
+      // Jangan tulis ganti lokasi yang ditaip pengguna tanpa izin.
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text(AppStrings.locationKeptManual),
+            action: SnackBarAction(
+              label: AppStrings.useGeoLocation,
+              onPressed: () => _setLocation(text),
+            ),
+          ),
+        );
+    }
+  }
+
+  void _setLocation(String text) {
+    _locationController.text = text;
+    _autoLocation = text;
+    clearServerError(_location);
   }
 
   /// Ambil Gambar dengan geo tag (geo_tag_camera).
@@ -125,8 +172,8 @@ class _NewComplaintScreenState extends State<NewComplaintScreen>
     final result = await camera.capture(context);
     if (!mounted) return;
     switch (result) {
-      case GeoCaptureSuccess(:final photo):
-        _addToAttachments([photo]);
+      case GeoCaptureSuccess(:final photo, :final geoTag):
+        if (_addToAttachments([photo])) _applyGeoTag(geoTag);
       case GeoCaptureCancelled():
         showMessage(AppStrings.captureCancelled);
       case GeoCaptureGpsDisabled():

@@ -73,6 +73,12 @@ lib/
 - Sebelum kamera dibuka, aplikasi menyemak GPS, kebenaran lokasi dan kamera
   (`DeviceGeoCamera`) dan memaparkan mesej/dialog Bahasa Melayu dengan pautan
   ke Tetapan. Pakej sendiri tidak menyemak GPS.
+- Medan Lokasi diisi automatik selepas gambar diambil: alamat (geocoding)
+  jika ada, jika tidak `lat, lng` (6 titik perpuluhan, sama seperti cop
+  gambar). Pakej hanya mencop lokasi sebagai piksel (tiada EXIF), jadi lokasi
+  dibaca daripada peranti sebaik gambar disimpan. Lokasi yang ditaip pengguna
+  tidak ditulis ganti (ada pilihan "Guna lokasi gambar"). Jika lokasi gagal
+  diperoleh, gambar tetap dilampirkan dan Lokasi diisi secara manual.
 - Output pakej ialah PNG resolusi tinggi; ia ditukar ke JPEG (maks 1600 px,
   ≤ 2 MB) dengan `flutter_image_compress` sebelum dilampirkan.
 - Butang "Save Image" pakej juga menyimpan salinan ke galeri telefon

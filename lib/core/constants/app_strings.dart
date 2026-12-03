@@ -100,6 +100,15 @@ abstract final class AppStrings {
   static const String gpsDisabledMessage =
       'Hidupkan perkhidmatan lokasi (GPS) untuk menanda lokasi pada gambar, '
       'kemudian cuba Ambil Gambar sekali lagi.';
+  static const String locationFilledAddress =
+      'Lokasi diisi daripada alamat geo tag gambar.';
+  static const String locationFilledCoordinates =
+      'Alamat tidak ditemui; Lokasi diisi dengan koordinat gambar.';
+  static const String geoLocationUnavailable =
+      'Gambar dilampirkan, tetapi lokasinya tidak dapat diperoleh. '
+      'Sila isi Lokasi secara manual.';
+  static const String locationKeptManual = 'Lokasi yang anda isi dikekalkan.';
+  static const String useGeoLocation = 'Guna lokasi gambar';
   static const String openLocationSettings = 'Buka Tetapan Lokasi';
   static const String openAppSettings = 'Buka Tetapan';
   static const String locationPermissionTitle = 'Kebenaran lokasi diperlukan';

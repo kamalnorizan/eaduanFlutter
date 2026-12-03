@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:geo_tag_camera/geo_tag_camera.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 
@@ -15,8 +16,54 @@ sealed class GeoCaptureResult {
 }
 
 class GeoCaptureSuccess extends GeoCaptureResult {
-  const GeoCaptureSuccess(this.photo);
+  const GeoCaptureSuccess(this.photo, {this.geoTag});
   final PickedPhoto photo;
+
+  /// Null jika lokasi gagal diperoleh; gambar tetap boleh dilampirkan.
+  final GeoTag? geoTag;
+}
+
+/// Lokasi gambar: koordinat dan alamat (jika geocoding berjaya).
+///
+/// `geo_tag_camera` hanya mencop lokasi sebagai piksel pada PNG (tiada
+/// EXIF/metadata), jadi lokasi dibaca daripada peranti sebaik gambar
+/// disimpan dengan format yang sama seperti cop gambar.
+class GeoTag {
+  const GeoTag({required this.latitude, required this.longitude, this.address});
+
+  final double latitude;
+  final double longitude;
+  final String? address;
+
+  /// Had pelayan bagi medan `location` (disahkan).
+  static const int maxLength = 255;
+
+  /// Format koordinat sama seperti cop gambar: 6 titik perpuluhan.
+  String get coordinates =>
+      '${latitude.toStringAsFixed(6)}, ${longitude.toStringAsFixed(6)}';
+
+  /// Untuk medan Lokasi: alamat jika ada, jika tidak latitud dan longitud.
+  String get locationText {
+    final text = (address != null && address!.trim().isNotEmpty)
+        ? address!.trim()
+        : coordinates;
+    return text.length <= maxLength ? text : text.substring(0, maxLength);
+  }
+
+  bool get hasAddress => address != null && address!.trim().isNotEmpty;
+
+  /// Gabung bahagian alamat yang tidak kosong tanpa pendua, cth.
+  /// `["Jalan Mawar", "Taman Melati", "Kuala Lumpur"]`.
+  static String? formatAddress(Iterable<String?> parts) {
+    final seen = <String>{};
+    final cleaned = <String>[];
+    for (final part in parts) {
+      final p = part?.trim() ?? '';
+      if (p.isEmpty || !seen.add(p.toLowerCase())) continue;
+      cleaned.add(p);
+    }
+    return cleaned.isEmpty ? null : cleaned.join(', ');
+  }
 }
 
 /// Pengguna menutup kamera tanpa menyimpan gambar.
@@ -103,10 +150,16 @@ class DeviceGeoCamera implements GeoCamera {
     if (file == null) return const GeoCaptureCancelled();
 
     try {
+      // Lokasi dibaca serentak dengan penukaran JPEG.
+      final geoTagFuture = _readGeoTag();
       final bytes = await _toJpeg(file);
+      final geoTag = await geoTagFuture;
       if (bytes == null) return const GeoCaptureFailed();
       final name = 'geo_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      return GeoCaptureSuccess(PickedPhoto(bytes: bytes, name: name));
+      return GeoCaptureSuccess(
+        PickedPhoto(bytes: bytes, name: name),
+        geoTag: geoTag,
+      );
     } on Exception {
       return const GeoCaptureFailed();
     } finally {
@@ -116,6 +169,55 @@ class DeviceGeoCamera implements GeoCamera {
       } on FileSystemException {
         // Abaikan: fail sementara dibersihkan oleh sistem.
       }
+    }
+  }
+
+  /// Lokasi semasa gambar diambil. Kamera pakej menjejak lokasi semasa
+  /// dibuka, jadi kedudukan terakhir biasanya baharu; jika tidak, minta
+  /// kedudukan semasa (had 10 saat). Pulangkan null jika gagal.
+  static Future<GeoTag?> _readGeoTag() async {
+    try {
+      var position = await Geolocator.getLastKnownPosition();
+      final stale =
+          position == null ||
+          DateTime.now().difference(position.timestamp) >
+              const Duration(minutes: 2);
+      if (stale) {
+        position = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 10),
+          ),
+        );
+      }
+      return GeoTag(
+        latitude: position.latitude,
+        longitude: position.longitude,
+        address: await _reverseGeocode(position),
+      );
+    } on Exception {
+      return null;
+    }
+  }
+
+  /// Alamat daripada koordinat (memerlukan internet); null jika gagal.
+  static Future<String?> _reverseGeocode(Position position) async {
+    try {
+      final places = await placemarkFromCoordinates(
+        position.latitude,
+        position.longitude,
+      ).timeout(const Duration(seconds: 8));
+      if (places.isEmpty) return null;
+      final p = places.first;
+      return GeoTag.formatAddress([
+        p.street,
+        p.subLocality,
+        p.locality,
+        p.postalCode,
+        p.administrativeArea,
+      ]);
+    } on Exception {
+      return null;
     }
   }
 

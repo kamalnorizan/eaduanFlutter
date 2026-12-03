@@ -12,6 +12,7 @@ dependencies:
   flutter_image_compress: ^2.5.1
   flutter_secure_storage: ^11.2.0
   geo_tag_camera: ^1.0.6
+  geocoding: ^4.0.0
   geolocator: ^14.1.2
   http: ^1.6.0
   image_picker: ^1.2.4

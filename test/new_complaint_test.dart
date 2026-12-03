@@ -62,6 +62,12 @@ Future<void> _takeGeoPhoto(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Snackbar terapung boleh menutup butang Hantar; tunggu ia hilang (4 s).
+Future<void> _waitSnackBarGone(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 5));
+  await tester.pumpAndSettle();
+}
+
 Future<void> _chooseCategory(WidgetTester tester, String name) async {
   await tester.tap(find.byType(DropdownButtonFormField<String>));
   await tester.pumpAndSettle();
@@ -291,6 +297,7 @@ void main() {
       await _fill(tester);
       s.camera.result = GeoCaptureSuccess(photo('geo_123.jpg'));
       await _takeGeoPhoto(tester);
+      await _waitSnackBarGone(tester);
       await ensureVisibleAndTap(tester, _submit);
       await tester.pumpAndSettle();
 
@@ -475,6 +482,139 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(AppStrings.complaintDetail), findsOneWidget);
       expect(s.uploads, hasLength(1));
+    });
+  });
+
+  group('Lokasi daripada geo tag', () {
+    const kl = GeoTag(
+      latitude: 3.1390030,
+      longitude: 101.6868550,
+      address: 'Jalan Sultan Ismail, Bukit Bintang, Kuala Lumpur',
+    );
+    const klNoAddress = GeoTag(latitude: 3.139003, longitude: 101.686855);
+
+    String locationText(WidgetTester tester) => tester
+        .widget<TextFormField>(fieldByLabel(AppStrings.locationLabel))
+        .controller!
+        .text;
+
+    testWidgets('alamat diisi automatik dan dihantar sebagai location', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      await _fill(tester);
+      s.camera.result = GeoCaptureSuccess(photo('geo_1.jpg'), geoTag: kl);
+      await _takeGeoPhoto(tester);
+
+      expect(locationText(tester), kl.address);
+      expect(find.text(AppStrings.locationFilledAddress), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
+
+      await _waitSnackBarGone(tester);
+      await ensureVisibleAndTap(tester, _submit);
+      await tester.pumpAndSettle();
+      expect(
+        (jsonDecode(s.creates.single.body) as Map)['location'],
+        kl.address,
+      );
+      expect(s.backend.uploadedFiles['baru-1'], ['geo_1.jpg']);
+    });
+
+    testWidgets('tiada alamat: latitud dan longitud', (tester) async {
+      final s = await _open(tester);
+      s.camera.result = GeoCaptureSuccess(
+        photo('geo_1.jpg'),
+        geoTag: klNoAddress,
+      );
+      await _takeGeoPhoto(tester);
+
+      expect(locationText(tester), '3.139003, 101.686855');
+      expect(find.text(AppStrings.locationFilledCoordinates), findsOneWidget);
+    });
+
+    testWidgets('lokasi gagal diperoleh: gambar tetap dilampirkan, Lokasi '
+        'diisi manual', (tester) async {
+      final s = await _open(tester);
+      await _fill(tester);
+      s.camera.result = GeoCaptureSuccess(photo('geo_1.jpg')); // tiada geoTag
+      await _takeGeoPhoto(tester);
+
+      expect(find.byType(Image), findsOneWidget);
+      expect(locationText(tester), isEmpty);
+      expect(find.text(AppStrings.geoLocationUnavailable), findsOneWidget);
+
+      await tester.enterText(
+        fieldByLabel(AppStrings.locationLabel),
+        'Depan Surau Al-Hidayah',
+      );
+      await _waitSnackBarGone(tester);
+      await ensureVisibleAndTap(tester, _submit);
+      await tester.pumpAndSettle();
+      expect(
+        (jsonDecode(s.creates.single.body) as Map)['location'],
+        'Depan Surau Al-Hidayah',
+      );
+      expect(s.backend.uploadedFiles['baru-1'], ['geo_1.jpg']);
+    });
+
+    testWidgets('lokasi yang ditaip pengguna tidak ditulis ganti; boleh '
+        'pilih "Guna lokasi gambar"', (tester) async {
+      final s = await _open(tester);
+      await tester.enterText(
+        fieldByLabel(AppStrings.locationLabel),
+        'Depan Surau Al-Hidayah',
+      );
+      s.camera.result = GeoCaptureSuccess(photo('geo_1.jpg'), geoTag: kl);
+      await _takeGeoPhoto(tester);
+
+      expect(locationText(tester), 'Depan Surau Al-Hidayah');
+      expect(find.text(AppStrings.locationKeptManual), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
+
+      await tester.tap(find.text(AppStrings.useGeoLocation));
+      await tester.pumpAndSettle();
+      expect(locationText(tester), kl.address);
+    });
+
+    testWidgets('gambar kedua mengemas kini lokasi yang diisi automatik', (
+      tester,
+    ) async {
+      final s = await _open(tester);
+      s.camera.result = GeoCaptureSuccess(
+        photo('geo_1.jpg'),
+        geoTag: klNoAddress,
+      );
+      await _takeGeoPhoto(tester);
+      expect(locationText(tester), klNoAddress.coordinates);
+
+      s.camera.result = GeoCaptureSuccess(photo('geo_2.jpg'), geoTag: kl);
+      await _takeGeoPhoto(tester);
+      expect(locationText(tester), kl.address);
+      expect(find.byType(Image), findsNWidgets(2));
+    });
+
+    test('GeoTag: format alamat, koordinat dan had 255 aksara', () {
+      expect(
+        GeoTag.formatAddress([
+          ' Jalan Mawar ',
+          null,
+          '',
+          'Kuala Lumpur',
+          'kuala lumpur',
+        ]),
+        'Jalan Mawar, Kuala Lumpur',
+      );
+      expect(GeoTag.formatAddress([null, ' ']), isNull);
+      expect(
+        const GeoTag(latitude: -6.2, longitude: 106.816666).coordinates,
+        '-6.200000, 106.816666',
+      );
+      final long = GeoTag(latitude: 1, longitude: 2, address: 'a' * 300);
+      expect(long.locationText.length, GeoTag.maxLength);
+      expect(
+        const GeoTag(latitude: 1, longitude: 2, address: '  ').locationText,
+        '1.000000, 2.000000',
+      );
     });
   });
 
